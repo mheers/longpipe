@@ -1134,6 +1134,11 @@ export class Pipeline implements PromiseLike<Pipeline> {
       switch (this.status) {
         case 'running':
           if (this.controller && !this.controller.isTerminated) return this.controller
+          // Terminated controller while 'running': recovery has not started
+          // yet (e.g. an external terminate). The deferred resolved when the
+          // worker came up, so racing it below would resolve at once and spin
+          // this loop; wait for the next recovery instead.
+          if (this.op.settled) this.op = deferred()
           break
         case 'destroyed':
           throw new LongpipeError('control-failed', `${name}: pipeline destroyed`)
@@ -1154,6 +1159,9 @@ export class Pipeline implements PromiseLike<Pipeline> {
       } finally {
         if (timer) clearTimeout(timer)
       }
+      // Never loop on microtasks alone: an already-settled wait must still
+      // yield a task, or the tab freezes (a queued timer could never fire).
+      await new Promise<void>((resolve) => setTimeout(resolve, 0))
     }
   }
 
