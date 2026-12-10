@@ -8,6 +8,15 @@ Fast, high-quality video effects in the browser — virtual backgrounds, face to
 
 > **Warning** — This project is very new and still under active development. Expect API changes between versions and bugs.
 
+## Fork note
+
+This is a fork of [`sb2702/longpipe`](https://github.com/sb2702/longpipe), maintained at
+[`mheers/longpipe`](https://github.com/mheers/longpipe) on top of upstream `0.0.29`. It carries one
+change: `EffectsPipeline.whenOperational()` now yields to the event loop on every pass and waits for
+the next recovery instead of spinning when the pipeline reports `running` with a terminated
+controller, so a control call can no longer freeze the tab. Everything else is upstream, under the
+same MIT license and attribution.
+
 ## Quick start
 
 ```
