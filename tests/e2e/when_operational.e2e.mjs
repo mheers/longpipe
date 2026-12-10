@@ -15,6 +15,7 @@ import { test, expect } from '@playwright/test'
 import { fileURLToPath } from 'node:url'
 
 const SRC = fileURLToPath(new URL('../../src', import.meta.url))
+const QUEUE_MS = 500
 
 test('a control call under a terminated controller yields and rejects, never spins', async ({ page }) => {
   test.setTimeout(20_000)
@@ -50,7 +51,7 @@ test('a control call under a terminated controller yields and rejects, never spi
     await tick
     const outcome = await call
     return { macrotaskRan, outcome, elapsedMs: performance.now() - started, errors }
-  }, { src: SRC, queueMs: 500 })
+  }, { src: SRC, queueMs: QUEUE_MS })
 
   expect(result.macrotaskRan, 'the control call did not yield to a macrotask').toBe(true)
   expect(result.outcome.resolved).toBe(false)
@@ -58,6 +59,13 @@ test('a control call under a terminated controller yields and rejects, never spi
   // Either the queued call times out, or it fails fast while the pipeline is
   // not operational. Both are typed LongpipeErrors; a spin is neither.
   expect(['control-timeout', 'control-failed']).toContain(result.outcome.type)
-  expect(result.elapsedMs).toBeLessThan(5000)
+  // The spec bound is the queue timeout; the 1 s above it absorbs timer
+  // scheduling jitter under load (the old 5 s bound let a 4 s regression pass).
+  expect(result.elapsedMs).toBeLessThan(QUEUE_MS + 1_000)
+  if (result.outcome.type === 'control-timeout') {
+    // It waited out the recovery window instead of failing on the stale deferred.
+    expect(result.elapsedMs).toBeGreaterThanOrEqual(QUEUE_MS - 100)
+  }
   expect(result.errors).toContain(result.outcome.type)
+  console.log(`whenOperational: ${result.outcome.type} after ${Math.round(result.elapsedMs)} ms (queue ${QUEUE_MS} ms)`)
 })
